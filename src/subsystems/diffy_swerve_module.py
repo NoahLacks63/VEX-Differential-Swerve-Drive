@@ -116,8 +116,6 @@ class DiffySwerveModule:
         # Optimize the reference state to avoid spinning further than 90 degrees
         desired_state.optimize(encoderRotation)
 
-        formatted_desired_state = desired_state.speed / WHEEL_CIRCUMFERENCE / DIFF_BEVEL_TEETH
-
         # Scale speed by cosine of angle error. This scales down movement perpendicular to the desired
         # direction of travel that can occur when modules change directions. This results in smoother
         # driving.
@@ -127,7 +125,47 @@ class DiffySwerveModule:
         # Calculate top and bottom motor speeds 
         # set pid loops to those values
 
+        azimuth_difference = ((desired_state.angle.radians() - self.get_azimuth_rotation_2d().radians() + math.pi) % 2 * math.pi) - math.pi
+
+        # given requested velocity (% of max speed) and requested azimuth change (-pi, pi | -90, 90) find vector with magnitude
+        # find motor projections to equal that vector
+        # scale projections to max at 1 or -1
+
+        x = desired_state.speed / MAX_VELOCITY
+        y = azimuth_difference / math.pi
+
+        theta = math.radians(45)
+
+        top_power = x * math.cos(theta) - y * math.sin(theta)
+        bottom_power = x * math.sin(theta) + y * math.cos(theta)
+
+        if abs(top_power) > 1 or abs(bottom_power) > 1:
+            scale = max(abs(top_power), abs(bottom_power))
+            top_power = top_power / scale
+            bottom_power = bottom_power / scale
         
+        top_output = self.top_pid_controller.calculate(
+            self.top_motor.velocity(),
+            top_power * MOTOR_RPM
+        )
+
+        bottom_output = self.bottom_pid_controller.calculate(
+            self.bottom_motor.velocity(),
+            bottom_power * MOTOR_RPM
+        )
+
+        self.top_motor.set_velocity(MOTOR_RPM * top_output)
+        self.bottom_motor.set_velocity(MOTOR_RPM * bottom_output)
+
+    def getPosition(self) -> wpimath.kinematics.SwerveModulePosition:
+        """Returns the current position of the module.
+
+        :returns: The current position of the module.
+        """
+        return wpimath.kinematics.SwerveModulePosition(
+            self.get_wheel_position(),
+            self.get_azimuth_rotation_2d(),
+        )
 
     def get_wheel_speed(self) -> float:
         return self.top_motor.velocity() * CONVERSION_FACTOR + self.bottom_motor.velocity() * CONVERSION_FACTOR

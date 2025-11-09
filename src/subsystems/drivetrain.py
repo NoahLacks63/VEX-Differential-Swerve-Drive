@@ -112,6 +112,16 @@ class Drivetrain:
         self.left_module.set_desired_state(swerveModuleStates[0])
         self.right_module.set_desired_state(swerveModuleStates[1])
 
+    def updateOdometry(self) -> None:
+        """Updates the field relative position of the robot."""
+        self.odometry.update(
+            self.get_gyro_rotation_2d(),
+            (
+                self.left_module.get_wheel_position(),
+                self.right_module.getPosition(),
+            ),
+        )
+
     def get_gyro_rotation_2d(self) -> wpimath.geometry.Rotation2d:
         return wpimath.geometry.Rotation2d(
             wpimath.units.degreesToRadians(
